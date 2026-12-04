@@ -19,8 +19,8 @@ impl From<char> for ForestSquare {
 #[derive(Clone, Debug)]
 struct Forest {
     grid: Vec<Vec<ForestSquare>>,
-    max_x: usize,
-    max_y: usize,
+    max_x: i64,
+    max_y: i64,
     original: String,
 }
 
@@ -30,8 +30,8 @@ impl Forest {
         for line in contents.lines() {
             grid.push(line.trim().chars().map(|x| ForestSquare::from(x)).collect());
         }
-        let max_x = grid[0].len() - 1;
-        let max_y = grid.len() - 1;
+        let max_x = (grid[0].len() - 1) as i64;
+        let max_y = (grid.len() - 1) as i64;
         Forest {
             grid,
             max_x,
@@ -50,20 +50,44 @@ impl Forest {
         self.grid[x][y].clone()
     }
 
-    fn count_squares(&self, start_x: usize, start_y: usize) -> i32 {
+    fn count_squares(&self, start_x: i64, start_y: i64) -> i32 {
         let mut square_count = 0;
         let max_possible_edge = (self.max_x - start_x).min(self.max_y - start_y);
         println!(
             "count_squares - start_x: {}, start_y: {}, max_edge: {}",
             start_x, start_y, max_possible_edge
         );
-        for i in 1..=(max_possible_edge) {
-            println!("check i={i}");
-            if self.get_square(start_x + i, start_y) == ForestSquare::Tree
-                && self.get_square(start_x, start_y + i) == ForestSquare::Tree
-                && self.get_square(start_x + i, start_y + i) == ForestSquare::Tree
-            {
-                square_count += 1;
+        for size in 1..=(max_possible_edge) {
+            println!("check i={size}");
+            for i in 0..self.max_y {
+                let b = (start_x + size, start_y + i);
+                let c = (start_x + size - i, start_y + i + size);
+                let d = (start_x - i, start_y + size);
+                if b.0 >= 0
+                    && b.1 >= 0
+                    && c.0 >= 0
+                    && c.1 >= 0
+                    && d.0 >= 0
+                    && d.1 >= 0
+                    && b.0 <= self.max_x
+                    && c.0 <= self.max_x
+                    && d.0 <= self.max_x
+                    && b.1 <= self.max_y
+                    && c.1 <= self.max_y
+                    && d.1 <= self.max_y
+                    && b.0 - start_x == c.1 - b.1
+                {
+                    if self.get_square(b.0 as usize, b.1 as usize) == ForestSquare::Tree
+                        && self.get_square(c.0 as usize, c.1 as usize) == ForestSquare::Tree
+                        && self.get_square(d.0 as usize, d.1 as usize) == ForestSquare::Tree
+                    {
+                        println!(
+                            "Square found! {},{} {},{} {},{} {},{}",
+                            start_x, start_y, b.0, b.1, c.0, c.1, d.0, d.1
+                        );
+                        square_count += 1;
+                    }
+                }
             }
         }
         square_count
@@ -81,7 +105,7 @@ pub fn calc_result<'a>(contents: &'a str) -> Result<i32, ParseIntError> {
     for x in 0..forest.max_x {
         for y in 0..forest.max_y {
             println!("=====Round x={}, y={}=====", x, y);
-            if forest.get_square(x, y) == ForestSquare::Tree {
+            if forest.get_square(x as usize, y as usize) == ForestSquare::Tree {
                 total_squares += forest.count_squares(x, y);
             }
         }
@@ -95,79 +119,176 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_1_1() {
+    fn t1() {
         let contents = "\
-        #...#
+#...#
 .....
 .....
 .....
-#...#";
+#...#
+        ";
         assert_eq!(1, calc_result(contents).expect(""));
     }
 
     #[test]
-    fn test_1_2() {
+    fn t2() {
         let contents = "\
-        .#..#
+.#...
+....#
 .....
-.....
-.#..#
-.....";
+#....
+...#. ";
         assert_eq!(1, calc_result(contents).expect(""));
     }
 
     #[test]
-    fn test_1_3() {
+    fn t3() {
         let contents = "\
-        .....
+..#..
 .....
-.##..
-.##..
-.....";
+#...#
+.....
+..#..
+";
         assert_eq!(1, calc_result(contents).expect(""));
     }
 
     #[test]
-    fn test_1_4() {
+    fn t4() {
         let contents = "\
-        #.###
+....#..
+.......
+#......
+.......
+......#
+.......
+..#.... ";
+        assert_eq!(1, calc_result(contents).expect(""));
+    }
+
+    #[test]
+    fn t5() {
+        let contents = "\
+#..#..#
+.......
+.......
+#..#..#
+.......
+.......
+#..#..# ";
+        assert_eq!(6, calc_result(contents).expect(""));
+    }
+
+    #[test]
+    fn t6() {
+        let contents = "\
+..#....
+....#..
+.#....#
+...#...
+#....#.
+..#....
+....#.. ";
+        assert_eq!(6, calc_result(contents).expect(""));
+    }
+
+    #[test]
+    fn t7() {
+        let contents = "\
+#.###
 .##.#
 ##.##
 .#.#.
-.##.#";
-        assert_eq!(1, calc_result(contents).expect(""));
-    }
-
-    #[test]
-    fn test_2() {
-        let contents = "\
-#...#..
-.......
-..#...#
-.......
-#...#..
-.......
-..#...#";
-        assert_eq!(2, calc_result(contents).expect(""));
-    }
-
-    #[test]
-    fn test_5() {
-        let contents = "#.#.#
-.....
-#.#.#
-.....
-#.#.#";
+.##.# ";
         assert_eq!(5, calc_result(contents).expect(""));
     }
 
     #[test]
-    fn test_30() {
-        let contents = "#####
-#####
-#####
-#####
-#####";
-        assert_eq!(30, calc_result(contents).expect(""));
+    fn t8() {
+        let contents = "\
+#######
+#######
+#######
+#######
+#######
+#######
+####### ";
+        assert_eq!(196, calc_result(contents).expect(""));
     }
+    //     #[test]
+    //     fn test_1_1() {
+    //         let contents = "\
+    //         #...#
+    // .....
+    // .....
+    // .....
+    // #...#";
+    //         assert_eq!(1, calc_result(contents).expect(""));
+    //     }
+    //
+    //     #[test]
+    //     fn test_1_2() {
+    //         let contents = "\
+    //         .#..#
+    // .....
+    // .....
+    // .#..#
+    // .....";
+    //         assert_eq!(1, calc_result(contents).expect(""));
+    //     }
+    //
+    //     #[test]
+    //     fn test_1_3() {
+    //         let contents = "\
+    //         .....
+    // .....
+    // .##..
+    // .##..
+    // .....";
+    //         assert_eq!(1, calc_result(contents).expect(""));
+    //     }
+    //
+    //     #[test]
+    //     fn test_1_4() {
+    //         let contents = "\
+    //         #.###
+    // .##.#
+    // ##.##
+    // .#.#.
+    // .##.#";
+    //         assert_eq!(1, calc_result(contents).expect(""));
+    //     }
+    //
+    //     #[test]
+    //     fn test_2() {
+    //         let contents = "\
+    // #...#..
+    // .......
+    // ..#...#
+    // .......
+    // #...#..
+    // .......
+    // ..#...#";
+    //         assert_eq!(2, calc_result(contents).expect(""));
+    //     }
+    //
+    //     #[test]
+    //     fn test_5() {
+    //         let contents = "#.#.#
+    // .....
+    // #.#.#
+    // .....
+    // #.#.#";
+    //         assert_eq!(5, calc_result(contents).expect(""));
+    //     }
+    //
+    //     #[test]
+    //     fn test_30() {
+    //         let contents = "#####
+    // #####
+    // #####
+    // #####
+    // #####";
+    //         assert_eq!(30, calc_result(contents).expect(""));
+    //     }
 }
